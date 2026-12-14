@@ -1,0 +1,407 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Museumkaart Holandia</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Source+Sans+3:wght@400;600;700&display=swap">
+<style>
+/* Układ: mapa Holandii po lewej, panel z listą / szczegółami po prawej; na telefonie mapa u góry */
+:root{
+  --sea:#cfdde6; --land:#fbfaf7; --nb:#e9e8e3; --border:#cdd3d6; --canal:#8fb1c9; --river:#7aa3c0;
+  --bg:#f3f4f6; --panel:#ffffff; --fg:#1b2230; --muted:#5d6675; --line:#e0e3e8;
+  --accent:#1f3f8f; --accent-soft:#e3e9f7; --req:#c62828; --req-soft:#fde8e7; --rec:#b36b00; --rec-soft:#fdf0db; --ok:#1d7a4c; --ok-soft:#e2f2e8; --closed:#8a919b;
+  --c-sztuka:#5e35b1; --c-historia:#b5651d; --c-wojna:#455a64; --c-nauka:#00897b; --c-dom:#ad1457; --c-rzemioslo:#e65100; --c-przyroda:#2e7d32;
+  --f-display:"Archivo","Segoe UI",system-ui,sans-serif; --f-body:"Source Sans 3","Segoe UI",system-ui,sans-serif;
+  --shadow:0 6px 24px rgba(20,30,60,.14);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --sea:#121d27; --land:#222830; --nb:#1a1e24; --border:#38414b; --canal:#2f5470; --river:#3a6688;
+  --bg:#10151c; --panel:#171e27; --fg:#e6eaf0; --muted:#a0aabb; --line:#2a333e;
+  --accent:#8fa9f0; --accent-soft:#1f2b48; --req:#ff7b72; --req-soft:#3b1d1c; --rec:#f2b45a; --rec-soft:#3a2b13; --ok:#6fd39d; --ok-soft:#173528; --closed:#6f7782;
+  --c-sztuka:#b39ddb; --c-historia:#e0a36b; --c-wojna:#a7b6be; --c-nauka:#4db6ac; --c-dom:#f48fb1; --c-rzemioslo:#ffab6b; --c-przyroda:#81c784;
+  --shadow:0 6px 24px rgba(0,0,0,.5); color-scheme:dark}}
+:root[data-theme="dark"]{
+  --sea:#121d27; --land:#222830; --nb:#1a1e24; --border:#38414b; --canal:#2f5470; --river:#3a6688;
+  --bg:#10151c; --panel:#171e27; --fg:#e6eaf0; --muted:#a0aabb; --line:#2a333e;
+  --accent:#8fa9f0; --accent-soft:#1f2b48; --req:#ff7b72; --req-soft:#3b1d1c; --rec:#f2b45a; --rec-soft:#3a2b13; --ok:#6fd39d; --ok-soft:#173528; --closed:#6f7782;
+  --c-sztuka:#b39ddb; --c-historia:#e0a36b; --c-wojna:#a7b6be; --c-nauka:#4db6ac; --c-dom:#f48fb1; --c-rzemioslo:#ffab6b; --c-przyroda:#81c784;
+  --shadow:0 6px 24px rgba(0,0,0,.5); color-scheme:dark}
+
+*{box-sizing:border-box}
+html,body{height:100%}
+body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:15px;line-height:1.45}
+h1,h2,h3{font-family:var(--f-display);text-wrap:balance;margin:0}
+button{font:inherit;color:inherit}
+a{color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.app{display:grid;grid-template-columns:minmax(0,1fr) 440px;height:100%}
+.mapwrap{position:relative;min-width:0;background:var(--sea);overflow:hidden}
+#map{width:100%;height:100%;display:block;touch-action:none;cursor:grab;user-select:none}
+#map.drag{cursor:grabbing}
+.nb{fill:var(--nb);stroke:var(--border);stroke-width:.6;vector-effect:non-scaling-stroke}
+.landfill{fill:var(--land);stroke:var(--land);stroke-width:.8;vector-effect:non-scaling-stroke}
+.land{fill:none;stroke:var(--fg);stroke-opacity:.3;stroke-width:1.1;vector-effect:non-scaling-stroke}
+.gem{fill:none;stroke:var(--border);stroke-width:.5;vector-effect:non-scaling-stroke}
+.w-big{fill:none;stroke:var(--river);stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.w-small{fill:none;stroke:var(--canal);stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.lbl{font-family:var(--f-display);fill:var(--muted);paint-order:stroke;stroke:var(--land);stroke-linejoin:round;pointer-events:none}
+.lbl.city{font-weight:700;fill:var(--fg)}
+.lbl.prov{font-weight:800;fill:var(--muted);opacity:.55;letter-spacing:.12em;text-transform:uppercase}
+.lbl.sea{font-style:italic;fill:var(--accent);opacity:.65;stroke:none;letter-spacing:.08em;font-weight:500}
+.mk{cursor:pointer}
+.mk circle.dot{stroke:var(--panel);stroke-width:1.4px}
+.mk.req circle.dot{stroke:var(--req);stroke-width:2.6px}
+.mk.rec circle.dot{stroke:var(--rec);stroke-width:2.6px}
+.mk.closed{opacity:.4}
+.mk circle.halo{fill:transparent}
+.mk.sel circle.halo{fill:var(--accent);opacity:.25}
+.mk circle.ring{fill:none}
+.mk.plan circle.ring{stroke:var(--fg);stroke-width:1.5px}
+.mk.dim{display:none}
+
+.mapctl{position:absolute;right:calc(12px + env(safe-area-inset-right,0px));top:12px;display:flex;flex-direction:column;gap:6px}
+.mapctl button{width:38px;height:38px;border-radius:10px;border:1px solid var(--line);background:var(--panel);box-shadow:var(--shadow);font-size:20px;cursor:pointer;line-height:1}
+.presets{position:absolute;left:calc(12px + env(safe-area-inset-left,0px));top:12px;right:64px;display:flex;flex-wrap:wrap;gap:6px}
+.presets button{padding:6px 11px;border-radius:999px;border:1px solid var(--line);background:var(--panel);box-shadow:var(--shadow);font-size:13px;font-weight:600;cursor:pointer}
+.presets button:hover{border-color:var(--accent)}
+.legend{position:absolute;left:calc(12px + env(safe-area-inset-left,0px));bottom:12px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 11px;font-size:12px;box-shadow:var(--shadow);display:flex;gap:12px;align-items:center;flex-wrap:wrap;max-width:calc(100% - 24px)}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:50%;vertical-align:-1px;margin-right:4px;background:var(--muted)}
+.tip{position:absolute;pointer-events:none;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:4px 8px;font-size:13px;font-weight:600;box-shadow:var(--shadow);white-space:nowrap;transform:translate(-50%,-130%)}
+
+.panel{background:var(--panel);border-left:1px solid var(--line);display:flex;flex-direction:column;min-width:0;min-height:0}
+.head{padding-block:16px 12px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));border-bottom:1px solid var(--line)}
+.head h1{font-size:22px;font-weight:800;letter-spacing:-.01em}
+.head h1 span{color:var(--accent)}
+.head p{margin:4px 0 0;color:var(--muted);font-size:13.5px}
+.tabs{display:flex;gap:4px;margin-top:12px}
+.tabs button{flex:1;padding:8px;border:1px solid var(--line);background:transparent;border-radius:10px;font-weight:700;font-size:14px;cursor:pointer}
+.tabs button[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:var(--panel)}
+.tabs .cnt{font-variant-numeric:tabular-nums;opacity:.8;font-weight:600}
+.scroll{overflow-y:auto;flex:1;min-height:0}
+.inner{padding-block:12px 28px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:12px}
+
+.alert{border:1px solid var(--req);background:var(--req-soft);border-radius:12px;padding:9px 12px;font-size:13.5px}
+.alert b{color:var(--req)}
+.alert button{border:none;background:none;color:var(--accent);font-weight:700;cursor:pointer;padding:0;text-decoration:underline}
+.filters{display:flex;flex-direction:column;gap:8px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+select,input[type=search]{font:inherit;padding:7px 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--fg);min-width:0}
+select{flex:1}
+input[type=search]{flex:1 1 140px}
+.chips{display:flex;flex-wrap:wrap;gap:5px}
+.chip{border:1px solid var(--line);background:transparent;border-radius:999px;padding:4px 10px 4px 8px;font-size:13px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.chip i{width:9px;height:9px;border-radius:50%;display:inline-block}
+.chip[aria-pressed="false"]{opacity:.45}
+.chip[aria-pressed="false"] i{background:transparent!important;border:1.5px solid currentColor}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;font-size:13px}
+.seg button{flex:1;border:none;background:transparent;padding:6px 8px;cursor:pointer;font-weight:600}
+.seg button[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent)}
+.count{font-size:13px;color:var(--muted)}
+
+.group h3{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:700;margin:6px 0 6px}
+.cards{display:flex;flex-direction:column;gap:2px}
+.card{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:11px;align-items:center;padding:7px;border-radius:12px;cursor:pointer;border:1px solid transparent;text-align:left;background:transparent;width:100%}
+.card:hover{background:var(--bg)}
+.card.sel{border-color:var(--accent);background:var(--accent-soft)}
+.card.closed{opacity:.55}
+.thumb{width:64px;height:48px;border-radius:8px;background:var(--bg) center/cover no-repeat}
+.card b{display:block;font-weight:700;font-size:14.5px;line-height:1.25}
+.card .meta{font-size:12.5px;color:var(--muted);display:block;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.badge{display:inline-block;font-size:11.5px;font-weight:700;border-radius:6px;padding:1px 6px;margin-right:4px}
+.badge.req{background:var(--req-soft);color:var(--req)}
+.badge.rec{background:var(--rec-soft);color:var(--rec)}
+.badge.closed{background:var(--bg);color:var(--closed)}
+.badge.info{background:var(--accent-soft);color:var(--accent)}
+.plus{width:32px;height:32px;border-radius:50%;border:1.5px solid var(--line);background:var(--panel);cursor:pointer;font-size:18px;font-weight:700;display:grid;place-items:center;color:var(--muted)}
+.plus.on{background:var(--accent);border-color:var(--accent);color:var(--panel)}
+
+.detail{display:flex;flex-direction:column;gap:12px}
+.detail .hero{border-radius:14px;overflow:hidden;background:var(--bg);aspect-ratio:48/29;max-width:100%}
+.detail .hero img{width:100%;height:100%;object-fit:cover;display:block}
+.credit{font-size:11.5px;color:var(--muted);margin-top:4px}
+.back{align-self:flex-start;border:none;background:none;color:var(--accent);font-weight:700;cursor:pointer;padding:0}
+.detail h2{font-size:22px;font-weight:800;line-height:1.15}
+.detail .orig{color:var(--muted);font-size:13px;margin-top:2px}
+.kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 12px;font-size:14px}
+.kv dt{color:var(--muted)}
+.kv dd{margin:0}
+.status{border-radius:12px;padding:10px 12px;font-weight:700}
+.status small{display:block;font-weight:400;margin-top:2px;color:var(--fg);opacity:.85}
+.status.req{background:var(--req-soft);color:var(--req)}
+.status.rec{background:var(--rec-soft);color:var(--rec)}
+.status.ok{background:var(--ok-soft);color:var(--ok)}
+.status.closed{background:var(--bg);color:var(--closed)}
+.note{border-left:3px solid var(--rec);padding:4px 10px;font-size:14px}
+details.en{font-size:14px;color:var(--muted)}
+details.en summary{cursor:pointer;font-weight:600;color:var(--fg)}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+.btn{border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:8px 12px;font-weight:700;font-size:14px;cursor:pointer;text-decoration:none;color:var(--fg);display:inline-flex;align-items:center;gap:6px}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--panel)}
+
+.calc{border:1px solid var(--line);border-radius:14px;padding:12px}
+.calc h3{font-size:15px;margin-bottom:6px}
+.calc .big{font-family:var(--f-display);font-size:28px;font-weight:800;font-variant-numeric:tabular-nums}
+.bars{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.bar{display:grid;grid-template-columns:110px minmax(0,1fr) 64px;gap:8px;align-items:center;font-size:13px}
+.bar .track{height:10px;border-radius:5px;background:var(--bg);overflow:hidden}
+.bar .fill{height:100%;border-radius:5px;background:var(--accent);display:block}
+.bar .fill.card{background:var(--ok)}
+.bar span:last-child{text-align:right;font-variant-numeric:tabular-nums;font-weight:700}
+.verdict{margin-top:10px;font-weight:700}
+.rules{font-size:14px;padding-left:18px;margin:0}
+.rules li{margin-bottom:4px}
+.empty{color:var(--muted);font-size:14px;padding:12px 0}
+.reslist li{margin-bottom:6px}
+
+@media (max-width:860px){
+  .app{display:block;height:auto}
+  .mapwrap{height:50vh;min-height:320px;position:sticky;top:0;z-index:2;border-bottom:1px solid var(--line)}
+  .panel{border-left:none}
+  .scroll{overflow:visible}
+  .legend{display:none}
+  .presets{right:58px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:4px}
+  .presets button{flex:none}
+  .presets button{padding:5px 9px;font-size:12px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+
+<div class="app">
+  <div class="mapwrap" id="mapwrap">
+    <svg id="map" role="img" aria-label="Mapa Holandii z muzeami honorującymi Museumkaart"></svg>
+    <div class="presets" id="presets"></div>
+    <div class="mapctl"><button id="zin" aria-label="Przybliż">+</button><button id="zout" aria-label="Oddal">−</button></div>
+    <div class="legend" aria-hidden="true">
+      <span><i style="border:2.6px solid var(--req)"></i>czerwona obwódka = rezerwacja wymagana</span>
+      <span><i style="border:2.6px solid var(--rec)"></i>pomarańczowa = zalecana</span>
+      <span><i style="background:none;border:1.5px solid var(--fg)"></i>czarny pierścień = w planie</span>
+    </div>
+    <div class="tip" id="tip" hidden></div>
+  </div>
+  <aside class="panel">
+    <div class="head">
+      <h1>Museumkaart · <span>cała Holandia</span></h1>
+      <p>Wszystkie muzea z museum.nl, w których honorowana jest Museumkaart, w 12 prowincjach. Stuknij kropkę albo pozycję na liście.</p>
+      <div class="tabs" role="tablist">
+        <button role="tab" id="t-list" aria-selected="true">Muzea</button>
+        <button role="tab" id="t-plan" aria-selected="false">Mój plan <span class="cnt" id="plancnt"></span></button>
+        <button role="tab" id="t-info" aria-selected="false">Rezerwacje</button>
+      </div>
+    </div>
+    <div class="scroll" id="scroll"><div class="inner" id="view"></div></div>
+  </aside>
+</div>
+
+<script>
+const DATA = __DATA__;
+const CATS = {sztuka:"Sztuka i fotografia",historia:"Historia i miasta",wojna:"Wojna i twierdze",nauka:"Nauka i technika",dom:"Domy, pałace, zamki",rzemioslo:"Rzemiosło i wieś",przyroda:"Przyroda i ogrody"};
+const RES = {req:["rezerwacja wymagana","Rezerwacja wymagana","Mimo Museumkaart zarezerwuj online bilet na konkretną godzinę (wybierz bilet „Museumkaart”)."],
+  rec:["rezerwacja zalecana","Rezerwacja zalecana","Wejdziesz z samą kartą, ale w szczycie godziny bywają wyprzedane."],
+  closed:["zamknięte","Zamknięte",""],
+  no:["bez rezerwacji","Bez rezerwacji","Muzeum wprost podaje, że rezerwacja nie jest potrzebna."],
+  null:["","Wejście z kartą","Museum.nl nie wymaga rezerwacji – wystarczy pokazać Museumkaart przy kasie."]};
+const CITIES=[["Amsterdam",4.9,52.372,1],["Rotterdam",4.48,51.92,1],["Haga",4.31,52.08,1],["Utrecht",5.12,52.09,1],["Eindhoven",5.48,51.44,1],["Groningen",6.57,53.22,1],["Maastricht",5.69,50.85,1],["Leeuwarden",5.8,53.2,1],["Zwolle",6.09,52.51,1],["Arnhem",5.9,51.98,1],["Nijmegen",5.86,51.84,1],["'s-Hertogenbosch",5.3,51.69,1],["Middelburg",3.61,51.5,1],["Assen",6.56,52.99,1],["Enschede",6.89,52.22,1],["Lelystad",5.47,52.52,1],
+ ["Haarlem",4.637,52.381,2],["Lejda",4.49,52.158,2],["Delft",4.36,52.01,2],["Dordrecht",4.67,51.81,2],["Breda",4.78,51.59,2],["Tilburg",5.09,51.56,2],["Alkmaar",4.748,52.632,2],["Hoorn",5.06,52.643,2],["Amersfoort",5.388,52.156,2],["Apeldoorn",5.96,52.21,2],["Deventer",6.16,52.25,2],["Den Helder",4.76,52.95,2],["Venlo",6.17,51.37,2],["Gouda",4.71,52.01,2],["Zaandam",4.826,52.438,2],["Hilversum",5.176,52.226,2],["Almere",5.214,52.37,2],["Harlingen",5.42,53.17,3],["Kampen",5.91,52.56,3],["Vlissingen",3.57,51.44,3],["Roermond",5.99,51.19,3],["Heerlen",5.98,50.89,3],["Edam",5.048,52.513,3],["Volendam",5.07,52.495,3],["Muiden",5.07,52.33,3],["Naarden",5.16,52.296,3],["Zaanse Schans",4.82,52.474,3],["Schiphol ✈",4.764,52.31,3],["Otterlo (Kröller-Müller)",5.82,52.095,3]];
+const WATERS=[["Morze Północne",3.8,52.75,16],["Morze Wattowe",5.4,53.35,13],["IJsselmeer",5.3,52.83,13],["Markermeer",5.25,52.55,11],["IJ",4.87,52.3905,6]];
+const PRESETS=[["Cała Holandia",[3.3,50.72,7.25,53.56]],["Centrum Amsterdamu",[4.855,52.352,4.94,52.392]],["Amsterdam i okolice",[4.55,52.2,5.25,52.55]],["Randstad",[4.1,51.75,5.45,52.5]],["Północ",[4.7,52.6,7.25,53.56]],["Wschód",[5.6,51.75,7.1,52.75]],["Południe",[3.35,50.72,6.25,51.85]]];
+
+const G=DATA.geo, places=DATA.places;
+const proj=(lon,lat)=>[(lon-G.lon0)*G.cx*G.k,(G.lat1-lat)*G.k];
+const NS="http://www.w3.org/2000/svg";
+const svg=document.getElementById("map"), wrap=document.getElementById("mapwrap"), tip=document.getElementById("tip");
+const el=(t,a={},p)=>{const e=document.createElementNS(NS,t);for(const k in a)if(a[k]!=null)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e};
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const fmt=n=>n.toLocaleString("pl-PL",{maximumFractionDigits:2})+" €";
+
+let plan=new Set(); try{plan=new Set(JSON.parse(localStorage.getItem("mk-plan")||"[]"))}catch(e){}
+const savePlan=()=>{try{localStorage.setItem("mk-plan",JSON.stringify([...plan]))}catch(e){}};
+const st={area:"",q:"",cats:new Set(Object.keys(CATS)),res:"all",tab:"list",sel:null};
+
+/* ---------- mapa ---------- */
+const root=el("g",{},svg);
+el("path",{d:G.nb,class:"nb"},root);
+el("path",{d:G.gem,class:"landfill"},root);
+const gemEl=el("path",{d:G.gem,class:"gem"},root);
+el("path",{d:G.lakes,fill:"var(--sea)"},root);
+const provEl={};for(const p of G.prov)provEl[p.n]=el("path",{d:p.d,class:"land"},root);
+{const ij=[[4.79,52.418],[4.82,52.41],[4.845,52.402],[4.868,52.394],[4.886,52.387],[4.9,52.3825],[4.915,52.3805],[4.935,52.379],[4.957,52.377]].map(([a,b])=>proj(a,b).map(Math.round).join(",")).join("L");
+ el("path",{d:"M"+ij,fill:"none",stroke:"var(--river)","stroke-width":11,"stroke-linecap":"round","stroke-linejoin":"round"},root)}
+const smallEl=el("path",{d:G.small,class:"w-small"},root);
+el("path",{d:G.big,class:"w-big"},root);
+const gLbl=el("g",{},root), gMk=el("g",{},root);
+const lbls=[];
+for(const [n,lo,la,fs] of WATERS){const [x,y]=proj(lo,la);lbls.push({e:el("text",{x,y,class:"lbl sea","text-anchor":"middle"},gLbl),fs,min:n==="IJ"?12:0,t:n})}
+for(const [n,lo,la,lv] of CITIES){const [x,y]=proj(lo,la);lbls.push({e:el("text",{x,y,class:"lbl city","text-anchor":"middle"},gLbl),fs:lv==1?13:12,min:lv==1?0:lv==2?2.5:6,t:n,dy:-10})}
+for(const p of G.prov){const [lo,la]=p.c;const [x,y]=proj(lo,la);lbls.push({e:el("text",{x,y,class:"lbl prov","text-anchor":"middle"},gLbl),fs:10,min:0,max:2.4,t:p.n})}
+lbls.forEach(l=>l.e.textContent=l.t);
+const mks=new Map();
+for(const p of places){
+  const [x,y]=proj(p.ll[1],p.ll[0]); p.x=x; p.y=y;
+  const g=el("g",{class:"mk"+(p.r?" "+p.r:"")},gMk);
+  el("circle",{class:"halo",r:12},g); el("circle",{class:"ring",r:8.8},g);
+  el("circle",{class:"dot",r:5.5,fill:`var(--c-${p.c})`},g);
+  g.addEventListener("pointerenter",()=>showTip(p)); g.addEventListener("pointerleave",()=>tip.hidden=true);
+  g.addEventListener("click",ev=>{ev.stopPropagation();if(moved)return;select(p.id,false)});
+  mks.set(p.id,g);
+}
+let vb={x:0,y:0,w:G.w}, cw=1, ch=1;
+function size(){const r=svg.getBoundingClientRect();cw=r.width||1;ch=r.height||1}
+function apply(){
+  svg.setAttribute("viewBox",`${vb.x} ${vb.y} ${vb.w} ${vb.w*ch/cw}`);
+  const s=vb.w/cw, z=G.w/vb.w;
+  const ms=Math.min(1,0.6+z*0.08);for(const p of places)mks.get(p.id).setAttribute("transform",`translate(${p.x},${p.y}) scale(${s*ms})`);
+  smallEl.style.display=z>=8?"":"none";gemEl.style.display=z>=2.2?"":"none";
+  for(const l of lbls){l.e.setAttribute("font-size",l.fs*s);l.e.setAttribute("dy",(l.dy||0)*s);l.e.style.display=z>=l.min&&(!l.max||z<l.max)?"":"none";l.e.style.strokeWidth=3*s+"px"}
+  if(!tip.hidden&&tipP)placeTip(tipP);
+}
+function fit(b,pad=30){size();const [x0,y1]=proj(b[0],b[1]),[x1,y0]=proj(b[2],b[3]);const sc=Math.max((x1-x0)/(cw-2*pad),(y1-y0)/(ch-2*pad));vb.w=sc*cw;vb.x=(x0+x1)/2-vb.w/2;vb.y=(y0+y1)/2-sc*ch/2;apply()}
+function zoomAt(f,px,py){const s=vb.w/cw;const mx=vb.x+px*s,my=vb.y+py*s;const nw=Math.min(G.w*1.4,Math.max(G.w/700,vb.w/f));const ns=nw/cw;vb.x=mx-px*ns;vb.y=my-py*ns;vb.w=nw;apply()}
+function centerOn(p,z){size();vb.w=G.w/z;const ns=vb.w/cw;vb.x=p.x-cw/2*ns;vb.y=p.y-ch/2*ns;apply()}
+svg.addEventListener("wheel",e=>{e.preventDefault();const r=svg.getBoundingClientRect();zoomAt(Math.exp(-e.deltaY*0.0018),e.clientX-r.left,e.clientY-r.top)},{passive:false});
+const ptrs=new Map();let pinch=null,moved=false,downAt=null;
+svg.addEventListener("pointerdown",e=>{ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});moved=false;downAt={x:e.clientX,y:e.clientY};if(ptrs.size===2){const [a,b]=[...ptrs.values()];pinch={d:Math.hypot(a.x-b.x,a.y-b.y)}}});
+svg.addEventListener("pointermove",e=>{
+  if(!ptrs.has(e.pointerId))return;const prev=ptrs.get(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(downAt&&!moved&&Math.hypot(e.clientX-downAt.x,e.clientY-downAt.y)>5){moved=true;try{svg.setPointerCapture(e.pointerId)}catch(_){};svg.classList.add("drag")}
+  if(!moved)return;
+  if(ptrs.size===2&&pinch){const [a,b]=[...ptrs.values()];const d=Math.hypot(a.x-b.x,a.y-b.y);const r=svg.getBoundingClientRect();zoomAt(d/pinch.d,(a.x+b.x)/2-r.left,(a.y+b.y)/2-r.top);pinch.d=d;return}
+  const s=vb.w/cw;vb.x-=(e.clientX-prev.x)*s;vb.y-=(e.clientY-prev.y)*s;apply();
+});
+const up=e=>{ptrs.delete(e.pointerId);if(ptrs.size<2)pinch=null;if(!ptrs.size){svg.classList.remove("drag");setTimeout(()=>moved=false,0)}};
+svg.addEventListener("pointerup",up);svg.addEventListener("pointercancel",up);
+document.getElementById("zin").onclick=()=>zoomAt(1.6,cw/2,ch/2);
+document.getElementById("zout").onclick=()=>zoomAt(1/1.6,cw/2,ch/2);
+const pre=document.getElementById("presets");
+for(const [n,b] of PRESETS){const bt=document.createElement("button");bt.textContent=n;bt.onclick=()=>fit(b);pre.appendChild(bt)}
+let tipP=null;
+function showTip(p){tipP=p;tip.textContent=p.n+(p.r==="req"?" · rezerwacja!":"");tip.hidden=false;placeTip(p)}
+function placeTip(p){const s=vb.w/cw;tip.style.left=((p.x-vb.x)/s)+"px";tip.style.top=((p.y-vb.y)/s)+"px"}
+new ResizeObserver(()=>{const ow=cw;size();if(ow>1)vb.w=vb.w*cw/ow;apply()}).observe(svg);
+
+/* ---------- filtry ---------- */
+function visible(p){
+  if(st.area&&p.a!==st.area)return false;
+  if(!st.cats.has(p.c))return false;
+  if(st.res==="req"&&!(p.r==="req"||p.r==="rec"))return false;
+  if(st.res==="free"&&(p.r==="req"||p.r==="closed"))return false;
+  if(st.q){const q=st.q.toLowerCase();if(!(p.n+" "+p.t+" "+p.d+" "+p.ad+" "+(p.en||"")).toLowerCase().includes(q))return false}
+  return true;
+}
+function refreshMarkers(){
+  for(const p of places){const g=mks.get(p.id);g.classList.toggle("dim",!visible(p)&&st.sel!==p.id);g.classList.toggle("plan",plan.has(p.id));g.classList.toggle("sel",st.sel===p.id)}
+  const s=mks.get(st.sel);if(s)gMk.appendChild(s);
+  document.getElementById("plancnt").textContent=plan.size?`(${plan.size})`:"";
+}
+
+/* ---------- widoki ---------- */
+const view=document.getElementById("view"), scroller=document.getElementById("scroll");
+const AORD=["Noord-Holland","Zuid-Holland","Utrecht","Gelderland","Noord-Brabant","Limburg","Zeeland","Flevoland","Overijssel","Drenthe","Fryslân","Groningen"];
+const areas=[...new Set(places.map(p=>p.a))].sort((a,b)=>(AORD.indexOf(a)+99)%199-(AORD.indexOf(b)+99)%199);
+const badge=p=>p.r&&p.r!=="no"?`<span class="badge ${p.r}">${RES[p.r][0]}</span>`:(p.note?`<span class="badge info">uwaga</span>`:"");
+function renderList(){
+  const vis=places.filter(visible);
+  const nreq=places.filter(p=>p.r==="req").length;
+  let h=`<div class="alert"><b>${nreq} muzeów wymaga rezerwacji</b> godziny wejścia mimo Museumkaart (m.in. Rijksmuseum, Van Gogh, Dom Anne Frank, NEMO). <button id="showreq">Pokaż je</button></div>
+  <div class="filters">
+    <div class="row"><select id="f-area" aria-label="Prowincja"><option value="">Cała Holandia (${places.length})</option>${areas.map(a=>`<option ${st.area===a?"selected":""}>${esc(a)}</option>`).join("")}</select>
+    <input type="search" id="f-q" placeholder="Szukaj…" value="${esc(st.q)}" aria-label="Szukaj"></div>
+    <div class="chips">${Object.entries(CATS).map(([k,n])=>`<button class="chip" data-c="${k}" aria-pressed="${st.cats.has(k)}"><i style="background:var(--c-${k})"></i>${n}</button>`).join("")}</div>
+    <div class="seg" role="group" aria-label="Rezerwacja">${[["all","Wszystkie"],["req","Z rezerwacją"],["free","Bez rezerwacji"]].map(([k,n])=>`<button data-r="${k}" aria-pressed="${st.res===k}">${n}</button>`).join("")}</div>
+    <div class="count">Pokazano ${vis.length} z ${places.length} muzeów</div></div>`;
+  const by={};for(const p of vis)(by[p.a]??=[]).push(p);
+  if(!vis.length)h+=`<p class="empty">Nic nie pasuje do filtrów. Zaznacz więcej kategorii albo wyczyść wyszukiwanie.</p>`;
+  for(const a of areas){if(!by[a])continue;h+=`<div class="group"><h3>${esc(a)} · ${by[a].length}</h3><div class="cards">${by[a].map(card).join("")}</div></div>`}
+  view.innerHTML=h;
+  view.querySelector("#showreq").onclick=()=>{st.res="req";st.area="";st.q="";st.cats=new Set(Object.keys(CATS));renderList();refreshMarkers();fit(PRESETS[0][1])};
+  view.querySelector("#f-area").onchange=e=>{st.area=e.target.value;renderList();refreshMarkers();if(st.area)fitPts(places.filter(p=>p.a===st.area));else fit(PRESETS[0][1])};
+  const q=view.querySelector("#f-q");q.oninput=e=>{st.q=e.target.value;refreshMarkers();clearTimeout(q._t);q._t=setTimeout(()=>{const pos=q.selectionStart;renderList();const n=view.querySelector("#f-q");n.focus();n.setSelectionRange(pos,pos)},250)};
+  view.querySelectorAll(".chip").forEach(b=>b.onclick=()=>{const c=b.dataset.c;
+    if(st.cats.size===Object.keys(CATS).length)st.cats=new Set([c]);else if(st.cats.has(c)){st.cats.delete(c);if(!st.cats.size)st.cats=new Set(Object.keys(CATS))}else st.cats.add(c);renderList();refreshMarkers()});
+  view.querySelectorAll("[data-r]").forEach(b=>b.onclick=()=>{st.res=b.dataset.r;renderList();refreshMarkers()});
+  bindCards();
+}
+function card(p){
+  return `<div class="card ${st.sel===p.id?"sel":""} ${p.r==="closed"?"closed":""}" data-id="${p.id}" role="button" tabindex="0"><span class="thumb" style="background-image:url('${p.img}')"></span>
+   <span style="min-width:0"><b>${esc(p.n)}</b><span class="meta">${badge(p)}${esc(p.t)}${p.p?` · bilet ${fmt(p.p)}`:""}</span></span>
+   <button class="plus ${plan.has(p.id)?"on":""}" data-plan="${p.id}" aria-label="${plan.has(p.id)?"Usuń z planu":"Dodaj do planu"}" title="${plan.has(p.id)?"Usuń z planu":"Dodaj do planu"}">${plan.has(p.id)?"✓":"+"}</button></div>`;
+}
+function bindCards(){
+  view.querySelectorAll(".card").forEach(c=>{c.onclick=e=>{if(e.target.closest("[data-plan]"))return;select(c.dataset.id,true)};c.onkeydown=e=>{if(e.key==="Enter")select(c.dataset.id,true)}});
+  view.querySelectorAll("[data-plan]").forEach(b=>b.onclick=e=>{e.stopPropagation();togglePlan(b.dataset.plan)});
+}
+function togglePlan(id){plan.has(id)?plan.delete(id):plan.add(id);savePlan();refreshMarkers();render()}
+let listScroll=0;
+function select(id,fly){
+  if(st.tab!=="detail")listScroll=scroller.scrollTop;
+  st.prevTab=st.tab==="detail"?st.prevTab:st.tab; st.sel=id; st.tab="detail";
+  const p=places.find(x=>x.id===id); refreshMarkers();
+  if(fly)centerOn(p,Math.max(G.w/vb.w,p.t==="Amsterdam"?50:20));
+  render(); scroller.scrollTop=0;
+  if(innerWidth<=860){const m=document.querySelector(".panel");window.scrollTo({top:Math.max(0,m.getBoundingClientRect().top+scrollY-wrap.offsetHeight),behavior:"smooth"})}
+}
+function renderDetail(){
+  const p=places.find(x=>x.id===st.sel);
+  const gm=`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.n+", "+p.ad)}`;
+  const near=places.filter(q=>q.id!==p.id&&Math.hypot(q.x-p.x,q.y-p.y)<(p.t==="Amsterdam"?45:180)).sort((a,b)=>Math.hypot(a.x-p.x,a.y-p.y)-Math.hypot(b.x-p.x,b.y-p.y)).slice(0,6);
+  const r=RES[p.r]||RES.null, cls=p.r==="req"?"req":p.r==="rec"?"rec":p.r==="closed"?"closed":"ok";
+  view.innerHTML=`<div class="detail">
+    <button class="back" id="back">← ${st.prevTab==="plan"?"Mój plan":st.prevTab==="info"?"Rezerwacje":"Wszystkie muzea"}</button>
+    <div><div class="hero"><img src="${p.img}" alt="${esc(p.n)}"></div><div class="credit">Zdjęcie: museum.nl</div></div>
+    <div><h2>${esc(p.n)}</h2><div class="orig">${esc(p.ad)}</div></div>
+    <div class="status ${cls}">${r[1]}${r[2]?`<small>${r[2]}</small>`:""}</div>
+    ${p.note?`<div class="note">${esc(p.note)}</div>`:""}
+    <p style="margin:0">${esc(p.d)}</p>
+    ${p.en?`<details class="en"><summary>Opis z museum.nl (po angielsku)</summary><p>${esc(p.en)}</p></details>`:""}
+    <dl class="kv"><dt>Kategoria</dt><dd>${CATS[p.c]}</dd><dt>Obszar</dt><dd>${esc(p.a)}</dd>
+      <dt>Bilet bez karty</dt><dd>${p.p?`${fmt(p.p)} (dorosły, wg museum.nl)`:"brak danych"}</dd></dl>
+    <div class="actions"><button class="btn ${plan.has(p.id)?"":"primary"}" id="addplan">${plan.has(p.id)?"✓ W planie – usuń":"+ Dodaj do planu"}</button>
+      ${p.u?`<a class="btn" href="${esc(p.u)}" target="_blank" rel="noopener">${p.r==="req"||p.r==="rec"?"Zarezerwuj na stronie muzeum ↗":"Strona muzeum ↗"}</a>`:""}
+      <a class="btn" href="${esc(p.mn)}" target="_blank" rel="noopener">Godziny na museum.nl ↗</a>
+      <a class="btn" href="${gm}" target="_blank" rel="noopener">Google Maps ↗</a></div>
+    ${near.length?`<div class="group"><h3>W pobliżu</h3><div class="cards">${near.map(card).join("")}</div></div>`:""}
+  </div>`;
+  view.querySelector("#back").onclick=()=>{st.tab=st.prevTab||"list";st.sel=null;refreshMarkers();render();requestAnimationFrame(()=>{if(innerWidth>860)scroller.scrollTop=listScroll})};
+  view.querySelector("#addplan").onclick=()=>togglePlan(p.id);
+  bindCards();
+}
+function renderPlan(){
+  const items=places.filter(p=>plan.has(p.id)), known=items.filter(p=>p.p), sum=known.reduce((s,p)=>s+p.p,0);
+  const card=DATA.cardPrice, mx=Math.max(sum,card,1), needRes=items.filter(p=>p.r==="req"||p.r==="rec");
+  view.innerHTML=`<div class="calc"><h3>Ile oszczędzasz dzięki karcie?</h3>
+    <div class="big">${fmt(sum)}</div><div class="count">tyle kosztowałyby bilety dla dorosłego do muzeów z planu${items.length-known.length?` (${items.length-known.length} bez ceny)`:""}</div>
+    <div class="bars"><div class="bar"><span>Bilety osobno</span><span class="track"><span class="fill" style="width:${sum/mx*100}%"></span></span><span>${fmt(sum)}</span></div>
+    <div class="bar"><span>Museumkaart (rok)</span><span class="track"><span class="fill card" style="width:${card/mx*100}%"></span></span><span>${card} €</span></div></div>
+    ${items.length?`<div class="verdict">${sum>=card?`Ten plan sam spłaca kartę: bilety warte ${fmt(sum)} za ${card} €.`:`Do spłaty karty brakuje jeszcze biletów za ${fmt(card-sum)}.`}</div>`:""}</div>
+  ${needRes.length?`<div class="alert"><b>Zarezerwuj przed wyjazdem:</b> ${needRes.map(p=>esc(p.n)).join(", ")}.</div>`:""}
+  ${items.length?`<div class="group"><h3>W planie · ${items.length}</h3><div class="cards">${items.map(cardHtml).join("")}</div></div><button class="btn" id="clr" style="align-self:flex-start">Wyczyść plan</button>`
+   :`<p class="empty">Plan jest pusty. Na liście albo w opisie muzeum stuknij <b>+</b>. Tu zobaczysz, ile warte są bilety i które muzea trzeba zarezerwować.</p>`}`;
+  const c=view.querySelector("#clr");if(c){let armed=false;c.onclick=()=>{if(!armed){armed=true;c.textContent="Na pewno? Stuknij ponownie";return}plan.clear();savePlan();refreshMarkers();render()}}
+  bindCards();
+}
+const cardHtml=card;
+function renderInfo(){
+  const grp=k=>places.filter(p=>p.r===k);
+  const li=p=>`<li><a href="#" data-go="${p.id}">${esc(p.n)}</a> – ${esc(p.t)}${p.note?`. ${esc(p.note)}`:""}</li>`;
+  view.innerHTML=`<div><h3 style="font-size:16px;margin-bottom:6px">Rezerwacja wymagana · ${grp("req").length}</h3>
+   <ul class="rules reslist">${grp("req").map(li).join("")}</ul></div>
+   <div><h3 style="font-size:16px;margin-bottom:6px">Rezerwacja zalecana · ${grp("rec").length}</h3><ul class="rules reslist">${grp("rec").map(li).join("")}</ul></div>
+   <div><h3 style="font-size:16px;margin-bottom:6px">Zamknięte · ${grp("closed").length}</h3><ul class="rules reslist">${grp("closed").map(li).join("")}</ul></div>
+   <div><h3 style="font-size:16px;margin-bottom:6px">Inne uwagi</h3><ul class="rules reslist">${places.filter(p=>p.note&&!["req","rec","closed"].includes(p.r)).map(li).join("")}</ul></div>
+   <div class="calc"><h3>Jak rezerwować z Museumkaart</h3><ul class="rules">
+    <li>Na stronie muzeum wybierz bilet typu <b>„Museumkaart”</b> (często 0 €) i godzinę wejścia. Przy wejściu pokaż kartę, a często też dokument.</li>
+    <li>Do Domu Anne Frank bilety pojawiają się online z kilkutygodniowym wyprzedzeniem i szybko znikają. Rezerwuj od razu, gdy znasz datę.</li>
+    <li>Rijksmuseum, Van Gogh Museum i NEMO też sprzedają wejścia na godziny. W weekendy i ferie rezerwuj kilka dni wcześniej.</li>
+    <li>Pozostałe muzea z tej mapy przyjmują kartę przy kasie bez rezerwacji, według museum.nl.</li>
+    <li>Zasady potrafią się zmienić, więc przed wyjściem sprawdź stronę muzeum (przycisk w opisie).</li></ul></div>
+   <p class="count">Źródło: museum.nl (lista muzeów, sekcja „Access” i cenniki na stronach muzeów), pobrane ${DATA.date}. Uwagi w „Inne uwagi” pochodzą z treści tych stron oraz z ogólnej wiedzy. Kontury prowincji i gmin: CBS / cartomap, kraje sąsiednie: Natural Earth, rzeki i kanały: © OpenStreetMap.</p>`;
+  view.querySelectorAll("[data-go]").forEach(a=>a.onclick=e=>{e.preventDefault();select(a.dataset.go,true)});
+}
+function render(){
+  for(const [t,id] of [["list","t-list"],["plan","t-plan"],["info","t-info"]])document.getElementById(id).setAttribute("aria-selected",(st.tab===t||(st.tab==="detail"&&st.prevTab===t))?"true":"false");
+  if(st.tab==="list")renderList();else if(st.tab==="plan")renderPlan();else if(st.tab==="info")renderInfo();else renderDetail();
+}
+for(const [t,id] of [["list","t-list"],["plan","t-plan"],["info","t-info"]])document.getElementById(id).onclick=()=>{st.tab=t;st.sel=null;refreshMarkers();render();scroller.scrollTop=0};
+function fitPts(pts){const lo=pts.map(p=>p.ll[1]),la=pts.map(p=>p.ll[0]);const m=0.03;fit([Math.min(...lo)-m,Math.min(...la)-m,Math.max(...lo)+m,Math.max(...la)+m],50)}
+size();fit(PRESETS[0][1],10);refreshMarkers();render();
+</script>
