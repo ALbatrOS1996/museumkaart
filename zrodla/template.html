@@ -65,7 +65,19 @@ a{color:var(--accent)}
 .presets{position:absolute;left:calc(12px + env(safe-area-inset-left,0px));top:12px;right:64px;display:flex;flex-wrap:wrap;gap:6px}
 .presets button{padding:6px 11px;border-radius:999px;border:1px solid var(--line);background:var(--panel);box-shadow:var(--shadow);font-size:13px;font-weight:600;cursor:pointer}
 .presets button:hover{border-color:var(--accent)}
-.legend{position:absolute;left:calc(12px + env(safe-area-inset-left,0px));bottom:12px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 11px;font-size:12px;box-shadow:var(--shadow);display:flex;gap:12px;align-items:center;flex-wrap:wrap;max-width:calc(100% - 24px)}
+.legend{position:absolute;left:calc(12px + env(safe-area-inset-left,0px));bottom:12px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 11px;font-size:12px;box-shadow:var(--shadow);display:flex;gap:12px;align-items:center;flex-wrap:wrap;max-width:calc(100% - 210px)}
+.stylesw{position:absolute;right:calc(12px + env(safe-area-inset-right,0px));bottom:12px;display:flex;background:var(--panel);border:1px solid var(--line);border-radius:999px;box-shadow:var(--shadow);padding:3px}
+.stylesw button{border:0;background:none;padding:6px 12px;border-radius:999px;font-size:13px;font-weight:600;cursor:pointer;color:var(--muted)}
+.stylesw button[aria-pressed="true"]{background:var(--accent);color:#fff}
+.satattr{position:absolute;right:calc(12px + env(safe-area-inset-right,0px));bottom:56px;font-size:10px;color:#fff;background:rgba(0,0,0,.45);padding:2px 7px;border-radius:6px;pointer-events:none}
+.mapwrap.sat{background:#0d1a26}
+#map.sat .nb,#map.sat .landfill,#map.sat .gem,#map.sat .lake,#map.sat .ij,#map.sat .w-small,#map.sat .w-big{display:none}
+#map.sat .land{stroke:#fff;stroke-opacity:.55;stroke-width:1.3}
+#map.sat .lbl{fill:#fff;stroke:rgba(0,0,0,.75)}
+#map.sat .lbl.prov{fill:#fff;opacity:.8}
+#map.sat .lbl.sea{fill:#cfe3ff;stroke:rgba(0,0,0,.55);stroke-width:2px;opacity:.85}
+#map.sat .mk circle.dot{stroke:#fff}
+#map.sat .mk.plan circle.ring{stroke:#fff;stroke-width:2px}
 .legend i{display:inline-block;width:11px;height:11px;border-radius:50%;vertical-align:-1px;margin-right:4px;background:var(--muted)}
 .tip{position:absolute;pointer-events:none;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:4px 8px;font-size:13px;font-weight:600;box-shadow:var(--shadow);white-space:nowrap;transform:translate(-50%,-130%)}
 
@@ -177,6 +189,8 @@ details.en summary{cursor:pointer;font-weight:600;color:var(--fg)}
       <span><i style="border:2.6px solid var(--rec)"></i>pomarańczowa = zalecana</span>
       <span><i style="background:none;border:1.5px solid var(--fg)"></i>czarny pierścień = w planie</span>
     </div>
+    <div class="stylesw" role="group" aria-label="Styl mapy"><button data-style="map" aria-pressed="true">Mapa</button><button data-style="sat" aria-pressed="false">Satelita</button></div>
+    <div class="satattr" id="satattr" hidden>Zdjęcia: Esri, Maxar, Earthstar Geographics</div>
     <div class="tip" id="tip" hidden></div>
   </div>
   <aside class="panel">
@@ -220,13 +234,14 @@ const st={area:"",q:"",cats:new Set(Object.keys(CATS)),res:"all",tab:"list",sel:
 
 /* ---------- mapa ---------- */
 const root=el("g",{},svg);
+const gTiles=el("g",{class:"tiles"},root), gBase=el("g",{},gTiles), gDet=el("g",{},gTiles);
 el("path",{d:G.nb,class:"nb"},root);
 el("path",{d:G.gem,class:"landfill"},root);
 const gemEl=el("path",{d:G.gem,class:"gem"},root);
-el("path",{d:G.lakes,fill:"var(--sea)"},root);
+el("path",{d:G.lakes,fill:"var(--sea)",class:"lake"},root);
 const provEl={};for(const p of G.prov)provEl[p.n]=el("path",{d:p.d,class:"land"},root);
 {const ij=[[4.79,52.418],[4.82,52.41],[4.845,52.402],[4.868,52.394],[4.886,52.387],[4.9,52.3825],[4.915,52.3805],[4.935,52.379],[4.957,52.377]].map(([a,b])=>proj(a,b).map(Math.round).join(",")).join("L");
- el("path",{d:"M"+ij,fill:"none",stroke:"var(--river)","stroke-width":11,"stroke-linecap":"round","stroke-linejoin":"round"},root)}
+ el("path",{d:"M"+ij,class:"ij",fill:"none",stroke:"var(--river)","stroke-width":11,"stroke-linecap":"round","stroke-linejoin":"round"},root)}
 const smallEl=el("path",{d:G.small,class:"w-small"},root);
 el("path",{d:G.big,class:"w-big"},root);
 const gLbl=el("g",{},root), gMk=el("g",{},root);
@@ -246,6 +261,46 @@ for(const p of places){
   mks.set(p.id,g);
 }
 let vb={x:0,y:0,w:G.w}, cw=1, ch=1;
+/* ---------- satelita (kafelki Esri World Imagery) ---------- */
+const TILE=(z,x,y)=>`https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`;
+const t2lon=(x,z)=>x/2**z*360-180;
+const t2lat=(y,z)=>{const n=Math.PI-2*Math.PI*y/2**z;return 180/Math.PI*Math.atan(Math.sinh(n))};
+const lon2t=(lon,z)=>(lon+180)/360*2**z;
+const lat2t=(lat,z)=>{const r=lat*Math.PI/180;return (1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*2**z};
+let satOn=false, satTimer=null; const tileEls=new Map();
+function tileEl(z,x,y,parent){
+  const k=z+"/"+x+"/"+y; let e=tileEls.get(k);
+  if(!e){const [x0,y0]=proj(t2lon(x,z),t2lat(y,z)),[x1,y1]=proj(t2lon(x+1,z),t2lat(y+1,z));const ov=(x1-x0)*0.004;
+    e=el("image",{x:x0-ov,y:y0-ov,width:x1-x0+2*ov,height:y1-y0+2*ov,preserveAspectRatio:"none"});
+    e.setAttributeNS("http://www.w3.org/1999/xlink","href",TILE(z,x,y));e.setAttribute("href",TILE(z,x,y));tileEls.set(k,e)}
+  if(e.parentNode!==parent)parent.appendChild(e); return k;
+}
+function tilesIn(z,lonA,latA,lonB,latB){const out=[];const xa=Math.max(0,Math.floor(lon2t(lonA,z))),xb=Math.floor(lon2t(lonB,z)),ya=Math.max(0,Math.floor(lat2t(latB,z))),yb=Math.floor(lat2t(latA,z));
+  for(let x=xa;x<=xb;x++)for(let y=ya;y<=yb;y++)out.push([x,y]);return out}
+let baseDone=false;
+function updateTiles(){
+  if(!satOn)return;
+  if(!baseDone){for(const [x,y] of tilesIn(8,3.0,50.5,7.5,53.8))tileEl(8,x,y,gBase);baseDone=true}
+  const s=vb.w/cw, h=vb.w*ch/cw;
+  const lonA=vb.x/(G.cx*G.k)+G.lon0, lonB=(vb.x+vb.w)/(G.cx*G.k)+G.lon0;
+  const latB=G.lat1-vb.y/G.k, latA=G.lat1-(vb.y+h)/G.k;
+  const ppd=G.cx*G.k/s*Math.min(2,window.devicePixelRatio||1);
+  let z=Math.round(Math.log2(ppd*360/256)); z=Math.max(8,Math.min(18,z));
+  const keep=new Set();
+  if(z>8){let t=tilesIn(z,lonA,latA,lonB,latB);
+    while(t.length>80&&z>9){z--;t=tilesIn(z,lonA,latA,lonB,latB)}
+    for(const [x,y] of t)keep.add(tileEl(z,x,y,gDet));}
+  for(const [k,e] of tileEls)if(!k.startsWith("8/")&&!keep.has(k)&&e.parentNode){e.remove()}
+  if(tileEls.size>600)for(const [k,e] of tileEls)if(!e.parentNode)tileEls.delete(k);
+}
+function setStyle(m){
+  satOn=m==="sat"; svg.classList.toggle("sat",satOn); wrap.classList.toggle("sat",satOn);
+  gTiles.style.display=satOn?"":"none"; document.getElementById("satattr").hidden=!satOn;
+  document.querySelectorAll(".stylesw button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.style===m));
+  try{localStorage.setItem("mk-style",m)}catch(e){}
+  updateTiles();
+}
+document.querySelectorAll(".stylesw button").forEach(b=>b.onclick=()=>setStyle(b.dataset.style));
 function size(){const r=svg.getBoundingClientRect();cw=r.width||1;ch=r.height||1}
 function apply(){
   svg.setAttribute("viewBox",`${vb.x} ${vb.y} ${vb.w} ${vb.w*ch/cw}`);
@@ -254,6 +309,7 @@ function apply(){
   smallEl.style.display=z>=8?"":"none";gemEl.style.display=z>=2.2?"":"none";
   for(const l of lbls){l.e.setAttribute("font-size",l.fs*s);l.e.setAttribute("dy",(l.dy||0)*s);l.e.style.display=z>=l.min&&(!l.max||z<l.max)?"":"none";l.e.style.strokeWidth=3*s+"px"}
   if(!tip.hidden&&tipP)placeTip(tipP);
+  if(satOn){clearTimeout(satTimer);satTimer=setTimeout(updateTiles,90)}
 }
 function fit(b,pad=30){size();const [x0,y1]=proj(b[0],b[1]),[x1,y0]=proj(b[2],b[3]);const sc=Math.max((x1-x0)/(cw-2*pad),(y1-y0)/(ch-2*pad));vb.w=sc*cw;vb.x=(x0+x1)/2-vb.w/2;vb.y=(y0+y1)/2-sc*ch/2;apply()}
 function zoomAt(f,px,py){const s=vb.w/cw;const mx=vb.x+px*s,my=vb.y+py*s;const nw=Math.min(G.w*1.4,Math.max(G.w/700,vb.w/f));const ns=nw/cw;vb.x=mx-px*ns;vb.y=my-py*ns;vb.w=nw;apply()}
@@ -394,7 +450,7 @@ function renderInfo(){
     <li>Rijksmuseum, Van Gogh Museum i NEMO też sprzedają wejścia na godziny. W weekendy i ferie rezerwuj kilka dni wcześniej.</li>
     <li>Pozostałe muzea z tej mapy przyjmują kartę przy kasie bez rezerwacji, według museum.nl.</li>
     <li>Zasady potrafią się zmienić, więc przed wyjściem sprawdź stronę muzeum (przycisk w opisie).</li></ul></div>
-   <p class="count">Źródło: museum.nl (lista muzeów, sekcja „Access” i cenniki na stronach muzeów), pobrane ${DATA.date}. Uwagi w „Inne uwagi” pochodzą z treści tych stron oraz z ogólnej wiedzy. Kontury prowincji i gmin: CBS / cartomap, kraje sąsiednie: Natural Earth, rzeki i kanały: © OpenStreetMap.</p>`;
+   <p class="count">Źródło: museum.nl (lista muzeów, sekcja „Access” i cenniki na stronach muzeów), pobrane ${DATA.date}. Uwagi w „Inne uwagi” pochodzą z treści tych stron oraz z ogólnej wiedzy. Kontury prowincji i gmin: CBS / cartomap, kraje sąsiednie: Natural Earth, rzeki i kanały: © OpenStreetMap. Zdjęcia satelitarne: Esri, Maxar, Earthstar Geographics and the GIS User Community.</p>`;
   view.querySelectorAll("[data-go]").forEach(a=>a.onclick=e=>{e.preventDefault();select(a.dataset.go,true)});
 }
 function render(){
@@ -404,4 +460,5 @@ function render(){
 for(const [t,id] of [["list","t-list"],["plan","t-plan"],["info","t-info"]])document.getElementById(id).onclick=()=>{st.tab=t;st.sel=null;refreshMarkers();render();scroller.scrollTop=0};
 function fitPts(pts){const lo=pts.map(p=>p.ll[1]),la=pts.map(p=>p.ll[0]);const m=0.03;fit([Math.min(...lo)-m,Math.min(...la)-m,Math.max(...lo)+m,Math.max(...la)+m],50)}
 size();fit(PRESETS[0][1],10);refreshMarkers();render();
+let _ms="map";try{_ms=localStorage.getItem("mk-style")||"map"}catch(e){}setStyle(_ms);
 </script>
